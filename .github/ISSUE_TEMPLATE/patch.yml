@@ -1,0 +1,91 @@
+name: Propose a patch
+description: A fix for a mistake in the game's text, or a rename or label that makes something easier to spot.
+title: "Patch: "
+labels: ["patch"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One text key per proposal. When a maintainer accepts it, a pull request is written from this form.
+        You can find the key and the current text in StarOrg Codex on the **Strings** screen.
+        Please do not paste long passages of the game's text: for a long description, give its SHA-256 instead.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options:
+        - Fix (a mistake in the game's text)
+        - Rename or label (starts switched off)
+    validations:
+      required: true
+  - type: input
+    id: key
+    attributes:
+      label: Text key
+      description: The key in global.ini, exactly.
+      placeholder: items_commodities_carinite_pure
+    validations:
+      required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: Current text, or its SHA-256
+      description: The text the game has today, exactly (keep \n as the two characters), or the 64-digit SHA-256 of it. It guards the patch, so it stops applying when CIG changes the line.
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: change
+    attributes:
+      label: Change
+      options:
+        - set (replace the whole text)
+        - replace (some words inside the text)
+        - append (add to the end)
+        - prepend (add to the start)
+    validations:
+      required: true
+  - type: input
+    id: find
+    attributes:
+      label: Words to replace
+      description: Only for "replace". The exact words in the current text.
+  - type: textarea
+    id: value
+    attributes:
+      label: New text
+      description: The whole new text for "set", the replacement words for "replace", or the text to add. One line; write \n where the game text has a line break.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: title
+    attributes:
+      label: Short title
+      description: Shown in the app's Patches list.
+      placeholder: Pure Carinite stands out
+    validations:
+      required: true
+  - type: input
+    id: id
+    attributes:
+      label: Patch id
+      description: Optional. Letters, digits, - and _. Made from the title when empty.
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: What is wrong or hard to see today. Shown as the patch description.
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source
+      description: For a fix, a link that confirms the right text (a wiki page, an Issue Council report).
+  - type: input
+    id: game_min
+    attributes:
+      label: First game version
+      description: Optional. The first game version the patch applies to.
+      placeholder: 4.10.0

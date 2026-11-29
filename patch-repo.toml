@@ -1,0 +1,8 @@
+schema = 1
+name = "StarOrg Codex patches"
+description = "Text fixes and optional renames for Star Citizen, read by StarOrg Codex between app releases."
+homepage = "https://github.com/voidput/starorg-codex-patches"
+
+# Patches listed here start switched off in the app; each person turns them on.
+# Fixes are not listed. Renames and labels (taste) are.
+opt_in = ["pure-carinite"]

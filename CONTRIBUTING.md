@@ -1,0 +1,104 @@
+# Contributing
+
+Thank you for helping. A patch is a small TOML file; you do not need to know Rust or build
+the app.
+
+## The quick way: an issue
+
+Open [Propose a patch](../../issues/new?template=patch.yml) and fill in the form. A maintainer
+reads it and adds the `accepted` label; a workflow then writes the patch file and opens the
+pull request. If the form cannot be turned into a patch, the workflow says why in a comment.
+
+## The direct way: a pull request
+
+You need Python 3.11 or newer. Nothing to install.
+
+1. **Find the key and the current text.** In StarOrg Codex, open **Strings**, search for the
+   text, and note the key and the *original* text. (Or look in
+   `Data/Localization/english/global.ini` of a game install without enhancements applied.)
+2. **Write the patch.**
+
+   ```sh
+   python3 scripts/new_patch.py \
+     --id pure-carinite \
+     --title "Pure Carinite stands out" \
+     --description "Renames 'Carinite (Pure)' so it is easy to spot." \
+     --key items_commodities_carinite_pure \
+     --current "Carinite (Pure)" \
+     --value "!! Carinite (Pure) !!" \
+     --opt-in
+   ```
+
+   `--current` is used only to compute the guard (`expect_sha256`); it is not written to the
+   file. For a long text, change a few words with `--op replace --find "..." --value "..."`.
+   Leave out `--opt-in` for a fix.
+3. **Check it.**
+
+   ```sh
+   python3 scripts/validate.py
+   scripts/check_with_app.sh        # optional: needs the starorg-codex command-line tool
+   ```
+4. **Try it in the game** when you can: StarOrg Codex -> Patches -> Import the file, Apply,
+   start the game. Say in the pull request whether you did.
+5. **Open the pull request.** One patch per pull request.
+
+## Rules
+
+The validator enforces these; the reasons are here.
+
+- **Text only.** No `[[data]]` entries and no `fill_name`. A repository patch may change what
+  a line says, nothing else.
+- **Every entry is guarded** with `expect_sha256`, the SHA-256 of the game's current text.
+  When CIG changes the line, the patch retires instead of overwriting the new text.
+- **None of the game's prose in this repository.** Short names are fine. For a description or
+  a mission text, use `replace` with the few words that change, and the hash as the guard.
+- **One patch per key** across the repository.
+- **One line.** Where the game text has a line break, write the two characters `\n`
+  (in TOML: `"first\\nsecond"`).
+- **Fixes need a source**: a link in `reference` that confirms the right text.
+- **Renames and labels are opt-in**: list the id in `opt_in` in `patch-repo.toml`.
+- **File name is the id**: `patches/<id>.patch.toml`, id in letters, digits, `-` and `_`.
+- **Limits**: 256 KiB per file, 500 files, 8 MiB in all.
+
+Not accepted: jokes at someone's expense, adverts, links, text that hides or misstates what
+an item or a mission is, or anything that gives an advantage by misleading other players.
+
+## The patch format
+
+```toml
+schema = 1
+id = "name-fixes"                      # also the file name
+title = "Item names CIG swapped"       # shown in the app's Patches list
+description = "What it fixes and how you know."
+reference = "https://starcitizen.tools/..."   # optional; expected for a fix
+builds = { game_min = "4.10.0" }       # optional; game_max too
+
+[[loc]]
+id = "antium-helmet-jet"               # unique in the file
+key = "item_Name_qrt_specialist_heavy_helmet_01_01_12"
+op = "set"                             # set | replace | append | prepend
+value = "Antium Helmet Jet"
+expect_sha256 = "b6305533..."          # SHA-256 of the game's current text
+optional = true                        # optional: the key may be absent in some builds
+```
+
+`replace` also takes `find = "..."`. The full format is the app's
+[own patch format](https://github.com/voidput/starorg-codex/blob/main/docs/decisions/own-patch-format.md).
+
+## Reviewing
+
+For maintainers, and for anyone reading a pull request:
+
+1. `python3 scripts/validate.py` and the **Validate** workflow pass. A pull request opened by
+   the *Patch from issue* workflow does not start **Validate** by itself: close and reopen it.
+2. The key exists in the current LIVE build and the guard matches its text. Check with the
+   app (Strings screen) or `sha256sum` over the exact text.
+3. Read the new text as a player would. Is it true? Is it one line? Does it fit where the
+   game shows it (inventory rows are short)?
+4. A fix has a source you opened and read. A rename or label is in `opt_in`.
+5. Merge with **squash**.
+
+## Retiring a patch
+
+When CIG fixes a line, the patch stops applying by itself (the guard no longer matches).
+Remove the file in a pull request that says which game version fixed it.

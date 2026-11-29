@@ -1,0 +1,57 @@
+name: Validate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rules:
+    name: repository rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check patches against the repository rules
+        run: python3 scripts/validate.py
+      - name: Test the scripts
+        run: |
+          python3 -m pip install --quiet --user pytest
+          python3 -m pytest -q
+
+  app:
+    name: app parser
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      attestations: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download the latest StarOrg Codex command-line tool
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/cli"
+          gh release download --repo voidput/starorg-codex \
+            --pattern 'starorg-codex-v*-linux-x86_64.tar.gz' --dir "$RUNNER_TEMP/cli"
+          file="$(ls "$RUNNER_TEMP"/cli/*.tar.gz)"
+          gh attestation verify "$file" --repo voidput/starorg-codex
+          tar -xzf "$file" -C "$RUNNER_TEMP/cli"
+          bin="$(find "$RUNNER_TEMP/cli" -type f -name starorg-codex | head -n 1)"
+          chmod +x "$bin"
+          echo "CLI=$bin" >> "$GITHUB_ENV"
+      - name: Parse every patch with the app's own parser
+        run: scripts/check_with_app.sh "$CLI"

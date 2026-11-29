@@ -1,0 +1,13 @@
+# Own patch: makes Pure Carinite stand out in inventory, kiosk and cargo lists.
+# Guarded by the stock name's hash: when CIG renames it, the entry retires (target-changed).
+schema = 1
+id = "pure-carinite"
+title = "Pure Carinite stands out"
+description = "Renames 'Carinite (Pure)' to '!! Carinite (Pure) !!' so it is easy to spot."
+
+[[loc]]
+id = "carinite-pure-name"
+key = "items_commodities_carinite_pure"
+op = "set"
+value = "!! Carinite (Pure) !!"
+expect_sha256 = "b510e52cd1c8084c59731f0a777a9ccb28f084c58d8b17fc56de1b49158df71d"

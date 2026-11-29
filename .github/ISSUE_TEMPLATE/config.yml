@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A problem with the app itself
+    url: https://github.com/voidput/starorg-codex/issues
+    about: Bugs and requests for StarOrg Codex go to the app's repository.
