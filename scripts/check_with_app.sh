@@ -14,6 +14,12 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 bin="${1:-starorg-codex}"
 command -v "$bin" >/dev/null || { echo "starorg-codex not found: $bin" >&2; exit 2; }
 
+# A tool that has `patches check` (the app's own rules for downloaded repositories) checks the
+# repository folder directly. Older tools fall back to reading patches/ as own patches below.
+if "$bin" patches check --help >/dev/null 2>&1; then
+  exec "$bin" patches check "$root"
+fi
+
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/data/starorg-codex/patches" "$tmp/config" "$tmp/cache"

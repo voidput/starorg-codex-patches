@@ -66,6 +66,14 @@ def test_bad_patch_is_refused(change, expected):
     assert any(expected in e for e in found), found
 
 
+def test_revision_is_a_whole_number():
+    ok = GOOD.replace('id = "sample"', 'id = "sample"\nrevision = 2')
+    assert errs(ok) == []
+    for bad in ("-1", '"2"', "1.5", "true"):
+        text = GOOD.replace('id = "sample"', f'id = "sample"\nrevision = {bad}')
+        assert any("revision" in e for e in errs(text)), bad
+
+
 def test_data_entries_are_refused():
     text = GOOD + '\n[[data]]\nid = "d"\nrecord = "r"\nfield = "f"\nexpect = "a"\nset = "b"\n'
     assert any("text only" in e for e in errs(text))
