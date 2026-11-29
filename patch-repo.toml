@@ -5,4 +5,4 @@ homepage = "https://github.com/voidput/starorg-codex-patches"
 
 # Patches listed here start switched off in the app; each person turns them on.
 # Fixes are not listed. Renames and labels (taste) are.
-opt_in = ["pure-carinite"]
+opt_in = ["pure-carinite", "workflow-test"]

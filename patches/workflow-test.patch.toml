@@ -1,0 +1,12 @@
+# From issue #1.
+schema = 1
+id = "workflow-test"
+title = "Workflow test"
+description = "Test of the Patch from issue workflow. Not for merge."
+
+[[loc]]
+id = "items-commodities-carinite-raw"
+key = "items_commodities_carinite_raw"
+op = "set"
+value = "Carinite (Raw) [test]"
+expect_sha256 = "1e5901fb6bd526dd984419a588c1d7426815a0621d9ddb7da972487271695aee"
