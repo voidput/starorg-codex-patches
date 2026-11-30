@@ -82,6 +82,12 @@ expect_sha256 = "b6305533..."          # SHA-256 of the game's current text
 optional = true                        # optional: the key may be absent in some builds
 ```
 
+Two patches here, `name-fixes` and `quest-items`, are copies of patches built into the app.
+They carry `revision = N`: the app uses the copy in place of its own when the copy's revision
+is higher, so raise `revision` by one whenever you change one of them. A built-in patch that
+changes game data or fills names from data stays in the app only. Other patches need no
+`revision`.
+
 `replace` also takes `find = "..."`. The full format is the app's
 [own patch format](https://github.com/voidput/starorg-codex/blob/main/docs/decisions/own-patch-format.md).
 

@@ -27,7 +27,9 @@ ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 VERSION_RE = re.compile(r"^\d+(\.\d+){1,3}$")
 
-FILE_KEYS = {"schema", "id", "title", "description", "reference", "builds", "loc", "data"}
+FILE_KEYS = {
+    "schema", "id", "revision", "title", "description", "reference", "builds", "loc", "data",
+}
 BUILDS_KEYS = {"game_min", "game_max", "change_min", "change_max"}
 LOC_KEYS = {
     "id", "key", "op", "value", "find", "from", "from_part", "separator",
@@ -60,6 +62,10 @@ def check_patch(name: str, text: str) -> tuple[list[str], dict | None]:
         errs.append(f"unknown field {k!r}")
     if p.get("schema") != 1:
         errs.append(f"schema must be 1, found {p.get('schema')!r}")
+
+    rev = p.get("revision", 0)
+    if isinstance(rev, bool) or not isinstance(rev, int) or not 0 <= rev <= 0xFFFFFFFF:
+        errs.append("revision must be a whole number, 0 or more")
 
     pid = p.get("id")
     if not isinstance(pid, str) or not ID_RE.match(pid):
