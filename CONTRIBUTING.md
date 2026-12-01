@@ -58,6 +58,7 @@ The validator enforces these; the reasons are here.
 - **Fixes need a source**: a link in `reference` that confirms the right text.
 - **Renames and labels are opt-in**: list the id in `opt_in` in `patch-repo.toml`.
 - **File name is the id**: `patches/<id>.patch.toml`, id in letters, digits, `-` and `_`.
+  A patch with options is `patches/<id>.patch2.toml` (below); one id, one file.
 - **Limits**: 256 KiB per file, 500 files, 8 MiB in all.
 
 Not accepted: jokes at someone's expense, adverts, links, text that hides or misstates what
@@ -90,6 +91,49 @@ changes game data or fills names from data stays in the app only. Other patches 
 
 `replace` also takes `find = "..."`. The full format is the app's
 [own patch format](https://github.com/voidput/starorg-codex/blob/main/docs/decisions/own-patch-format.md).
+
+## Options
+
+A patch can have parts a person switches on and off on their own, under the patch's own
+switch in the app's Patches screen. Use them for one theme with separable choices (short
+names, and a mark on the one that matters), not to bundle unrelated changes.
+
+Options need StarOrg Codex 1.9.0 or later. Such a file is named `<id>.patch2.toml`, uses
+`schema = 2` and says `min_app = "1.9.0"`: app 1.8.0 and older read only `*.patch.toml` from a
+repository, so they never see it (no error there), and an app older than `min_app` skips it
+with a note.
+
+```toml
+schema = 2
+id = "cave-minerals"
+title = "Cave minerals: Pure Carinite stands out"
+description = "For the caves that hold Carinite (Pure). Each part is its own option."
+min_app = "1.9.0"
+
+[[options]]
+id = "mark"
+title = "Mark Carinite (Pure) with !!"
+description = "Optional longer text."
+default = true                 # on until switched off; false: off until switched on
+
+[[options]]
+id = "short"
+title = "Short names for the other cave minerals"
+
+[[loc]]
+id = "carinite-pure"
+option = "mark"                # applies only while that option is on
+key = "items_commodities_carinite_pure"
+op = "set"
+value = "!! Carinite (Pure) !!"
+expect_sha256 = "..."
+```
+
+An entry without `option` applies whenever the patch is on. Every option must be used by an
+entry. The repository rules (guards, one patch per key, `opt_in` for taste) apply as before;
+`opt_in` switches the whole patch, `default` each option. `scripts/new_patch.py` writes one-line
+patches only: write a file with options by hand and run `scripts/validate.py`.
+`scripts/check_with_app.sh` needs a 1.9.0 or later tool to check a `.patch2.toml` file.
 
 ## Reviewing
 

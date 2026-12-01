@@ -18,6 +18,7 @@ text it expects, so it stops applying by itself when CIG changes that line.
 | Path | What |
 |---|---|
 | `patches/*.patch.toml` | The patches, one file each |
+| `patches/*.patch2.toml` | Patches with options (StarOrg Codex 1.9.0 and later; older apps skip them) |
 | `patch-repo.toml` | The repository's name, and `opt_in`: the patches that start switched off |
 | `scripts/` | `validate.py` (rules), `new_patch.py` (write a patch), `check_with_app.sh` (the app's own parser) |
 | `.claude/` , `CLAUDE.md` | Rules and skills for people who contribute with Claude Code |

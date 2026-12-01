@@ -28,6 +28,7 @@ ends up in other people's game text, so be exact and never guess.
 ## Layout
 
 - `patches/<id>.patch.toml`: one patch each. The file name is the id.
+- `patches/<id>.patch2.toml`: a patch with options (schema 2, `min_app`); older apps skip it.
 - `patch-repo.toml`: repository name and the `opt_in` list.
 - `scripts/validate.py`: the repository rules. `scripts/new_patch.py`: writes a patch.
   `scripts/issue_to_patch.py`: the same from an issue form (used by the workflow).

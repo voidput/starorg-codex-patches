@@ -89,7 +89,7 @@ def build(body: str, number: str) -> tuple[str, str, bool]:
     pid = get("patch id").strip() or slug(title)
     if not ID_RE.match(pid):
         raise Refused("Patch id may use only letters, digits, - and _ (60 at most).")
-    if (ROOT / "patches" / f"{pid}.patch.toml").exists():
+    if any((ROOT / "patches" / f"{pid}{suffix}").exists() for suffix in (".patch.toml", ".patch2.toml")):
         raise Refused(f"A patch with the id {pid} exists already. Pick another id.")
 
     why = " ".join(get("why").split())

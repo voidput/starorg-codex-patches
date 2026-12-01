@@ -196,3 +196,67 @@ def test_issue_text_cannot_inject_toml():
     _, text, _ = issue_to_patch.build(issue(**{"Short title": 'T" \nid = "z', "Patch id": "safe"}), "7")
     p = tomllib.loads(text)
     assert p["id"] == "safe" and "data" not in p
+
+
+OPTS = f"""
+schema = 2
+id = "cave"
+title = "Cave"
+description = "Two options."
+min_app = "1.9.0"
+
+[[options]]
+id = "short"
+title = "Short names"
+
+[[options]]
+id = "mark"
+title = "Mark"
+default = false
+
+[[loc]]
+id = "s"
+option = "short"
+key = "k1"
+op = "set"
+value = "S"
+expect_sha256 = "{SHA}"
+
+[[loc]]
+id = "m"
+option = "mark"
+key = "k2"
+op = "set"
+value = "M"
+expect_sha256 = "{SHA}"
+"""
+
+
+def test_a_patch_with_options_passes_as_patch2():
+    assert errs(OPTS, "cave.patch2.toml") == []
+
+
+@pytest.mark.parametrize(
+    ("name", "change", "expected"),
+    [
+        ("cave.patch.toml", None, "need a .patch2.toml file"),
+        ("cave.patch2.toml", ('min_app = "1.9.0"\n', ""), "min_app is required"),
+        ("cave.patch2.toml", ('min_app = "1.9.0"', 'min_app = "1.8.0"'), "1.9.0 or later"),
+        ("cave.patch2.toml", ("schema = 2", "schema = 1"), "schema must be 2"),
+        ("cave.patch2.toml", ('option = "mark"', 'option = "nope"'), "not one of this file's"),
+        ("cave.patch2.toml", ('id = "mark"', 'id = "short"'), "id is used twice"),
+        ("cave.patch2.toml", ('option = "mark"\n', ""), "option mark: no entry uses it"),
+        ("cave.patch2.toml", ('default = false', 'default = "no"'), "true or false"),
+    ],
+)
+def test_options_rules(name, change, expected):
+    text = OPTS if change is None else OPTS.replace(*change)
+    found = errs(text, name)
+    assert any(expected in e for e in found), found
+
+
+def test_one_id_in_both_files_is_refused(tmp_path):
+    plain = GOOD.replace('id = "sample"', 'id = "cave"').replace('key = "some_key"', 'key = "k9"')
+    root = repo(tmp_path, {"cave.patch.toml": plain, "cave.patch2.toml": OPTS})
+    problems = validate.check_repo(root)
+    assert any("also the id of" in e for e in sum(problems.values(), [])), problems

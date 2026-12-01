@@ -29,11 +29,19 @@ VERSION_RE = re.compile(r"^\d+(\.\d+){1,3}$")
 
 FILE_KEYS = {
     "schema", "id", "revision", "title", "description", "reference", "builds", "loc", "data",
+    "min_app", "options",
 }
+# A file with options (schema 2) is named <id>.patch2.toml and carries min_app: app 1.8.0 and
+# older take only <id>.patch.toml from a repository and never see it, so it is no error there.
+SUFFIX = ".patch.toml"
+SUFFIX2 = ".patch2.toml"
+MIN_APP_FOR_OPTIONS = (1, 9, 0)
+APP_VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
+OPTION_KEYS = {"id", "title", "description", "default"}
 BUILDS_KEYS = {"game_min", "game_max", "change_min", "change_max"}
 LOC_KEYS = {
     "id", "key", "op", "value", "find", "from", "from_part", "separator",
-    "requires", "expect_sha256", "optional", "fill_name",
+    "requires", "expect_sha256", "optional", "fill_name", "option",
 }
 OPS = {"set", "append", "prepend", "replace", "append_from"}
 FROM_PARTS = {"generated", "stock", "final"}
@@ -60,8 +68,47 @@ def check_patch(name: str, text: str) -> tuple[list[str], dict | None]:
     errs: list[str] = []
     for k in sorted(set(p) - FILE_KEYS):
         errs.append(f"unknown field {k!r}")
-    if p.get("schema") != 1:
-        errs.append(f"schema must be 1, found {p.get('schema')!r}")
+    v2 = name.endswith(SUFFIX2)
+    want = 2 if v2 else 1
+    if p.get("schema") != want:
+        errs.append(
+            f"schema must be {want} in a {SUFFIX2 if v2 else SUFFIX} file, found {p.get('schema')!r}"
+        )
+    uses_v2 = "options" in p or "min_app" in p or any(
+        isinstance(l, dict) and "option" in l for l in p.get("loc", []) if isinstance(p.get("loc"), list)
+    )
+    if uses_v2 and not v2:
+        errs.append(f"options, option and min_app need a {SUFFIX2} file with schema = 2 (older apps cannot read them)")
+    if v2:
+        m = p.get("min_app")
+        if not isinstance(m, str) or not APP_VERSION_RE.match(m):
+            errs.append("min_app is required in a .patch2.toml file: the oldest app version that reads it, such as 1.9.0")
+        elif tuple(int(x) for x in m.split(".")) < MIN_APP_FOR_OPTIONS:
+            errs.append(f"min_app must be {'.'.join(map(str, MIN_APP_FOR_OPTIONS))} or later: older apps cannot read options")
+    options = p.get("options", [])
+    option_ids: set[str] = set()
+    if not isinstance(options, list):
+        errs.append("options must be a list of [[options]] tables")
+        options = []
+    for i, o in enumerate(options):
+        who = o.get("id") if isinstance(o, dict) and isinstance(o.get("id"), str) else f"options[{i}]"
+        if not isinstance(o, dict):
+            errs.append(f"{who}: must be a table")
+            continue
+        for k in sorted(set(o) - OPTION_KEYS):
+            errs.append(f"option {who}: unknown field {k!r}")
+        if not isinstance(o.get("id"), str) or not ID_RE.match(o["id"]):
+            errs.append(f"option {who}: id is required (letters, digits, - and _)")
+        elif o["id"] in option_ids:
+            errs.append(f"option {who}: id is used twice")
+        else:
+            option_ids.add(o["id"])
+        if not isinstance(o.get("title"), str) or not o["title"].strip():
+            errs.append(f"option {who}: title is required")
+        if "description" in o and not isinstance(o["description"], str):
+            errs.append(f"option {who}: description must be text")
+        if "default" in o and not isinstance(o["default"], bool):
+            errs.append(f"option {who}: default must be true or false")
 
     rev = p.get("revision", 0)
     if isinstance(rev, bool) or not isinstance(rev, int) or not 0 <= rev <= 0xFFFFFFFF:
@@ -70,8 +117,8 @@ def check_patch(name: str, text: str) -> tuple[list[str], dict | None]:
     pid = p.get("id")
     if not isinstance(pid, str) or not ID_RE.match(pid):
         errs.append("id must be non-empty and use only letters, digits, - and _")
-    elif name != f"{pid}.patch.toml":
-        errs.append(f"file name must be {pid}.patch.toml to match the id")
+    elif name not in (f"{pid}{SUFFIX}", f"{pid}{SUFFIX2}"):
+        errs.append(f"file name must be {pid}{SUFFIX2 if v2 else SUFFIX} to match the id")
 
     for field in ("title", "description"):
         if not isinstance(p.get(field), str) or not p[field].strip():
@@ -159,10 +206,17 @@ def check_patch(name: str, text: str) -> tuple[list[str], dict | None]:
         if "optional" in l and not isinstance(l["optional"], bool):
             errs.append(f"{who}: optional must be true or false")
 
+        if "option" in l and l["option"] not in option_ids:
+            errs.append(f"{who}: option {l['option']!r} is not one of this file's [[options]]")
+
         for field in ("value", "find", "separator"):
             v = l.get(field)
             if isinstance(v, str) and (why := bad_text(v)):
                 errs.append(f"{who}: {field} {why}")
+
+    used = {l.get("option") for l in loc if isinstance(l, dict)}
+    for o in sorted(option_ids - used):
+        errs.append(f"option {o}: no entry uses it")
 
     return errs, p
 
@@ -183,8 +237,8 @@ def check_repo(root: Path) -> dict[str, list[str]]:
 
     for path in files:
         name = path.name
-        if path.is_dir() or not name.endswith(".patch.toml"):
-            add(f"patches/{name}", "only *.patch.toml files belong in patches/")
+        if path.is_dir() or not (name.endswith(SUFFIX) or name.endswith(SUFFIX2)):
+            add(f"patches/{name}", "only *.patch.toml and *.patch2.toml files belong in patches/")
             continue
         count += 1
         size = path.stat().st_size
@@ -203,6 +257,8 @@ def check_repo(root: Path) -> dict[str, list[str]]:
         if not p:
             continue
         if isinstance(p.get("id"), str):
+            if p["id"] in ids:
+                add(f"patches/{name}", f"id {p['id']} is also the id of {ids[p['id']]}")
             ids[p["id"]] = name
         for l in p.get("loc", []) if isinstance(p.get("loc"), list) else []:
             k = l.get("key")
@@ -249,7 +305,7 @@ def check_repo(root: Path) -> dict[str, list[str]]:
 def main() -> int:
     problems = check_repo(ROOT)
     if not problems:
-        n = len(list((ROOT / "patches").glob("*.patch.toml")))
+        n = len(list((ROOT / "patches").glob("*.patch.toml"))) + len(list((ROOT / "patches").glob("*.patch2.toml")))
         print(f"ok: {n} patch file(s) pass")
         return 0
     for name, errs in sorted(problems.items()):

@@ -16,6 +16,7 @@ command -v "$bin" >/dev/null || { echo "starorg-codex not found: $bin" >&2; exit
 
 # A tool that has `patches check` (the app's own rules for downloaded repositories) checks the
 # repository folder directly. Older tools fall back to reading patches/ as own patches below.
+# *.patch2.toml files (options) need a 1.9.0 or later tool: older ones do not read them.
 if "$bin" patches check --help >/dev/null 2>&1; then
   exec "$bin" patches check "$root"
 fi
