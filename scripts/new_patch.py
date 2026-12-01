@@ -132,9 +132,10 @@ def main() -> int:
         ap.error("--op replace needs --find")
     sha = a.current_sha256 or sha256_of(a.current)
     path = ROOT / "patches" / f"{a.id}.patch.toml"
-    if path.exists():
-        print(f"{path.relative_to(ROOT)} exists already", file=sys.stderr)
-        return 1
+    for p in (path, path.with_name(f"{a.id}.patch2.toml")):
+        if p.exists():
+            print(f"{p.relative_to(ROOT)} exists already", file=sys.stderr)
+            return 1
     path.write_text(
         render(
             pid=a.id, title=a.title, description=a.description, key=a.key, op=a.op,
