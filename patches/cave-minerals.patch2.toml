@@ -1,0 +1,149 @@
+# Own patch with options: for the caves that hold Carinite (Pure). One option marks
+# Carinite (Pure) with "!!", the other gives the other cave minerals short names so the long
+# name stands out. Each entry is guarded by the stock name's hash: when CIG renames one, that
+# entry retires. These keys also name the commodity at terminals and in cargo.
+schema = 2
+id = "cave-minerals"
+title = "Cave minerals: Pure Carinite stands out"
+description = "For the caves that hold Carinite (Pure). Each part is its own option."
+min_app = "1.9.0"
+
+[[options]]
+id = "mark"
+title = "Mark Carinite (Pure) with !!"
+description = "Carinite (Pure) becomes '!! Carinite (Pure) !!'."
+default = true
+
+[[options]]
+id = "short"
+title = "Short names for the other cave minerals"
+description = "Aph, Dol, Had, Jan, Jac, Sal, Car, and their (Raw) forms Aph-R, Dol-R, Had-R, Jan-R, Car-R. Also the rock scanner markers. Also changes the names at terminals and in cargo."
+default = true
+
+[[loc]]
+id = "carinite-pure"
+option = "mark"
+key = "items_commodities_carinite_pure"
+op = "set"
+value = "!! Carinite (Pure) !!"
+expect_sha256 = "b510e52cd1c8084c59731f0a777a9ccb28f084c58d8b17fc56de1b49158df71d"
+
+[[loc]]
+id = "aphorite"
+option = "short"
+key = "items_commodities_aphorite"
+op = "set"
+value = "Aph"
+expect_sha256 = "0de08fe9c35961436786dd01786f40f79ad155e409043455c509bb2d86acb55d"
+
+[[loc]]
+id = "dolivine"
+option = "short"
+key = "items_commodities_dolivine"
+op = "set"
+value = "Dol"
+expect_sha256 = "568010a9ad5eb625752bb3d2fdf2cc87daeec8868204401d764811cf0fcb2f4f"
+
+[[loc]]
+id = "hadanite"
+option = "short"
+key = "items_commodities_hadanite"
+op = "set"
+value = "Had"
+expect_sha256 = "27e30c8e178a87bb9ccdf2fea18e25bfe8800d08b6d48f9817114c2b6c7455ad"
+
+[[loc]]
+id = "janalite"
+option = "short"
+key = "items_commodities_janalite"
+op = "set"
+value = "Jan"
+expect_sha256 = "f9103121fe291e91e349c0ca4f98ab9d2907d0773016665abe1448c4160241f8"
+
+[[loc]]
+id = "jaclium"
+option = "short"
+key = "items_commodities_jaclium_ore"
+op = "set"
+value = "Jac"
+expect_sha256 = "54584a701326c96a2d8f439f6ffaa4c188eddbefce032465189350588e7e78bd"
+
+[[loc]]
+id = "saldynium"
+option = "short"
+key = "items_commodities_saldynium_ore"
+op = "set"
+value = "Sal"
+expect_sha256 = "b49dfb16bb5c43da36d1b0dc067297367f1937c9b0e69fa2b3e2a83664129503"
+
+[[loc]]
+id = "carinite"
+option = "short"
+key = "items_commodities_carinite"
+op = "set"
+value = "Car"
+expect_sha256 = "883deb05b8a98a51c148ff5186ae286c2fc326e4af51bb7fa9b578ed43f67961"
+
+[[loc]]
+id = "carinite-raw"
+option = "short"
+key = "items_commodities_carinite_raw"
+op = "set"
+value = "Car-R"
+expect_sha256 = "1e5901fb6bd526dd984419a588c1d7426815a0621d9ddb7da972487271695aee"
+
+[[loc]]
+id = "aphorite-raw"
+option = "short"
+key = "items_commodities_aphorite_raw"
+op = "set"
+value = "Aph-R"
+expect_sha256 = "2d290dd8be37da717609eac4bd41ee619c3a2c019e2e07ba6829b6779ab92836"
+
+[[loc]]
+id = "dolivine-raw"
+option = "short"
+key = "items_commodities_dolivine_raw"
+op = "set"
+value = "Dol-R"
+expect_sha256 = "a8ae0e9a0528048eea0f2a3bfbcc9bd36bed61e881e14f9bd46e5eab24632bbf"
+
+[[loc]]
+id = "hadanite-raw"
+option = "short"
+key = "items_commodities_hadanite_raw"
+op = "set"
+value = "Had-R"
+expect_sha256 = "b5a7cd9bcec7aeb7471284f93c06b6fb1213d771826f156ecec0eeb11c9a0dfa"
+
+[[loc]]
+id = "janalite-raw"
+option = "short"
+key = "items_commodities_janalite_raw"
+op = "set"
+value = "Jan-R"
+expect_sha256 = "42b42d6826ad6def152e487ff479e2faf36de6ad36101b7de7a715de385aa78c"
+
+[[loc]]
+id = "scan-aph"
+option = "short"
+key = "hud_mining_fps_rock_name_1"
+op = "set"
+value = "Aph"
+expect_sha256 = "0de08fe9c35961436786dd01786f40f79ad155e409043455c509bb2d86acb55d"
+
+[[loc]]
+id = "scan-dol"
+option = "short"
+key = "hud_mining_fps_rock_name_2"
+op = "set"
+value = "Dol"
+expect_sha256 = "568010a9ad5eb625752bb3d2fdf2cc87daeec8868204401d764811cf0fcb2f4f"
+
+[[loc]]
+id = "scan-had"
+option = "short"
+key = "hud_mining_fps_rock_name_3"
+op = "set"
+value = "Had"
+expect_sha256 = "27e30c8e178a87bb9ccdf2fea18e25bfe8800d08b6d48f9817114c2b6c7455ad"
