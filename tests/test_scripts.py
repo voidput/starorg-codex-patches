@@ -179,7 +179,7 @@ def test_issue_fix_is_not_opt_in():
         ({"New text": "_No response_"}, "New text is empty"),
         ({"Change": "replace (some words inside the text)"}, "Words to replace is empty"),
         ({"Patch id": "../../etc"}, "Patch id may use only"),
-        ({"Patch id": "pure-carinite"}, "exists already"),
+        ({"Patch id": "name-fixes"}, "exists already"),
         ({"New text": "a\nb"}, "line break"),
         ({"First game version": "latest"}, "First game version"),
     ],
