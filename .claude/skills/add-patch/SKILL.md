@@ -19,6 +19,13 @@ Ask for whatever is missing. Do not guess any of these.
    to add (`append`, `prepend`).
 4. **Kind**: a fix (needs a source link) or a rename/label (opt-in).
 
+**Missing string** (the game shows a raw `@key`): there is no current text. Show the key is
+absent from stock first: `starorg-codex dev extract --channel LIVE --out <tmp>
+Data/Localization/english/global.ini`, then `grep -a -i -c -E '^@?<key>[=,]' <tmp>/global.ini`
+must print 0 (an installed `global.ini` may be enhanced: absence there proves nothing about
+stock). Take the wording from the game's sibling keys (`grep -a -i '^<common prefix>'`); if
+none fits, ask for a source. Then use `--op add` below.
+
 ## Steps
 
 1. Check that no patch changes the key already: `grep -rn "<key>" patches/`.
@@ -32,8 +39,11 @@ Ask for whatever is missing. Do not guess any of these.
    ```
 
    Use `--current-sha256 <hash>` in place of `--current` when you only have the hash.
+   For a missing string: `--op add --value "<text>"` and no `--current`; it writes
+   `patches/<id>.patch2.toml` with `min_app = "1.11.0"` and no hash. Not `--opt-in`.
 4. For a fix, open the source link and confirm it says what the patch says. Put a one-line
-   comment above the entry naming the source, as the existing patches do.
+   comment above the entry naming the source, as the existing patches do. For an `add`
+   that follows sibling keys, name those keys in the description and the comment instead.
 5. Run `python3 scripts/validate.py`. Fix what it reports. Run
    `scripts/check_with_app.sh` when `starorg-codex` is on the PATH.
 6. Tell the person how to try it: StarOrg Codex -> Patches -> Import the file, Apply, start

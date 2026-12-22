@@ -87,7 +87,7 @@ jobs:
           {
             echo "Written from #$ISSUE_NUMBER by the Patch from issue workflow."
             echo
-            echo "- Patch: \`patches/$PATCH_ID.patch.toml\`"
+            echo "- Patch: \`$(git show --name-only --format= HEAD -- patches | head -n1)\`"
             echo "- \`scripts/validate.py\` passed in the workflow run."
             echo "- Not checked: the app's own parser and the pull request checks. A pull request"
             echo "  opened by a workflow does not start other workflows, so a maintainer must close"

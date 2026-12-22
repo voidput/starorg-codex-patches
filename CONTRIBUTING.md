@@ -31,7 +31,8 @@ You need Python 3.11 or newer. Nothing to install.
 
    `--current` is used only to compute the guard (`expect_sha256`); it is not written to the
    file. For a long text, change a few words with `--op replace --find "..." --value "..."`.
-   Leave out `--opt-in` for a fix.
+   Leave out `--opt-in` for a fix. For a key the game never wrote, see
+   [Adding a string the game never wrote](#adding-a-string-the-game-never-wrote).
 3. **Check it.**
 
    ```sh
@@ -49,13 +50,15 @@ The validator enforces these; the reasons are here.
 - **Text only.** No `[[data]]` entries and no `fill_name`. A repository patch may change what
   a line says, nothing else.
 - **Every entry is guarded** with `expect_sha256`, the SHA-256 of the game's current text.
-  When CIG changes the line, the patch retires instead of overwriting the new text.
+  When CIG changes the line, the patch retires instead of overwriting the new text. The one
+  exception is `add` (below): its guard is that the key is absent, and it takes no hash.
 - **None of the game's prose in this repository.** Short names are fine. For a description or
   a mission text, use `replace` with the few words that change, and the hash as the guard.
 - **One patch per key** across the repository.
 - **One line.** Where the game text has a line break, write the two characters `\n`
   (in TOML: `"first\\nsecond"`).
-- **Fixes need a source**: a link in `reference` that confirms the right text.
+- **Fixes need a source**: a link in `reference` that confirms the right text. An `add` whose
+  wording follows the game's own sibling keys needs none (below).
 - **Renames and labels are opt-in**: list the id in `opt_in` in `patch-repo.toml`.
 - **File name is the id**: `patches/<id>.patch.toml`, id in letters, digits, `-` and `_`.
   A patch with options is `patches/<id>.patch2.toml` (below); one id, one file.
@@ -77,7 +80,7 @@ builds = { game_min = "4.10.0" }       # optional; game_max too
 [[loc]]
 id = "antium-helmet-jet"               # unique in the file
 key = "item_Name_qrt_specialist_heavy_helmet_01_01_12"
-op = "set"                             # set | replace | append | prepend
+op = "set"                             # set | replace | append | prepend | add (below)
 value = "Antium Helmet Jet"
 expect_sha256 = "b6305533..."          # SHA-256 of the game's current text
 optional = true                        # optional: the key may be absent in some builds
@@ -91,6 +94,54 @@ changes game data or fills names from data stays in the app only. Other patches 
 
 `replace` also takes `find = "..."`. The full format is the app's
 [own patch format](https://github.com/voidput/starorg-codex/blob/main/docs/decisions/own-patch-format.md).
+
+## Adding a string the game never wrote
+
+Sometimes the game refers to a key that its `global.ini` never defines, and shows the raw key
+on screen (`@ui_interactor_use_example_seat`). `op = "add"` writes that key. It needs
+StarOrg Codex 1.11.0 or later; older apps refuse the op, so the file is a `.patch2.toml`:
+
+```toml
+schema = 2
+id = "example-seat-prompt"
+title = "Example seat prompt shows text, not a raw key"
+description = "The game shows @ui_interactor_use_example_seat: the string was never written. The text follows the game's other seat prompts (Enter Pilot Seat, Enter Engineer Seat)."
+min_app = "1.11.0"
+
+[[loc]]
+id = "example-seat"
+key = "ui_interactor_use_example_seat"
+op = "add"
+value = "Enter Example Seat"
+```
+
+Or `python3 scripts/new_patch.py --id ... --title ... --description ... --key ... --op add --value "..."`
+(no `--current`).
+
+- **The guard is the absence.** While stock lacks the key, the entry adds it. Once CIG adds
+  it, with any text, the entry stops by itself and the game's text wins. So `add` takes no
+  `expect_sha256`, `find`, `from` or `optional`; the validator refuses them.
+- **The key** is a plain one: letters, digits, `_`, `-` and `.`, as the game shows it after
+  the `@` (no `,P` flag suffix).
+- **The value** is one line, not empty, and holds no game variables (`~mission(...)`), no
+  format specifiers (`%s`), no unbalanced `<EMn>` tags, no raw `@key` and no "placeholder".
+  A literal `%` goes at the end or before `\n` or two spaces. The app drops a value that
+  breaks these; the validator says so first.
+- **Show the key is absent** in a game install without enhancements (the installed
+  `global.ini` may be the app's enhanced copy). With the command-line tool:
+
+  ```sh
+  starorg-codex dev extract --channel LIVE --out /tmp/stock Data/Localization/english/global.ini
+  grep -a -i -c -E '^@?<key>[=,]' /tmp/stock/global.ini      # 0: stock has no such key
+  ```
+
+  Or search the key on the app's **Strings** screen. Say in the pull request which build
+  you checked.
+- **It is a fix**, not a rename: it is not listed in `opt_in`. When the wording follows the
+  game's own sibling keys (the other seat prompts, the other parts of one notification), those
+  keys are the evidence and no `reference` link is needed: name them in `description` and in
+  a comment above the entry (short names only, as always). When the wording cannot be read off
+  the game's own text, it needs a `reference` like any other fix.
 
 ## Options
 
@@ -142,10 +193,12 @@ For maintainers, and for anyone reading a pull request:
 1. `python3 scripts/validate.py` and the **Validate** workflow pass. A pull request opened by
    the *Patch from issue* workflow does not start **Validate** by itself: close and reopen it.
 2. The key exists in the current LIVE build and the guard matches its text. Check with the
-   app (Strings screen) or `sha256sum` over the exact text.
+   app (Strings screen) or `sha256sum` over the exact text. For an `add`: the key is absent
+   from stock LIVE, and the value matches the sibling keys the description names.
 3. Read the new text as a player would. Is it true? Is it one line? Does it fit where the
    game shows it (inventory rows are short)?
-4. A fix has a source you opened and read. A rename or label is in `opt_in`.
+4. A fix has a source you opened and read (or, for an `add`, sibling keys you looked up). A
+   rename or label is in `opt_in`.
 5. Merge with **squash**.
 
 ## Retiring a patch

@@ -1,0 +1,15 @@
+# The game shows @ui_interactor_use_security_seat_PU on the security seat prompt: stock
+# global.ini has no such key (checked in LIVE 5.0.0, change 13468618). The text follows the
+# game's own sibling keys ui_interactor_use_pilot_seat, _engineer_seat, _weapons_seat.
+schema = 2
+id = "security-seat-prompt"
+title = "Security seat prompt shows text, not a raw key"
+description = "The prompt to sit in a security seat shows the raw key @ui_interactor_use_security_seat_PU: the game refers to that string but never wrote it. This adds it as Enter Security Seat, the same form as the game's other seat prompts (Enter Pilot Seat, Enter Engineer Seat, Enter Weapons Seat). It stops by itself once CIG adds the string."
+min_app = "1.11.0"
+
+[[loc]]
+# Evidence: the sibling seat prompts above, not a web source. Absence is the guard.
+id = "ui-interactor-use-security-seat-pu"
+key = "ui_interactor_use_security_seat_PU"
+op = "add"
+value = "Enter Security Seat"

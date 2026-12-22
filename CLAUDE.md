@@ -10,12 +10,16 @@ ends up in other people's game text, so be exact and never guess.
   screen. If you do not have them, ask.
 - **Compute `expect_sha256` with the script** (`scripts/new_patch.py --current ...`) or
   `printf '%s' "<text>" | sha256sum`. Never type one from memory.
+- **`op = "add"` only for a key stock lacks**, shown absent in an unenhanced `global.ini`
+  (CONTRIBUTING.md, "Adding a string the game never wrote"). It has no hash and lives in a
+  `.patch2.toml` with `min_app = "1.11.0"`.
 - **Text only.** No `[[data]]`, no `fill_name`, no `requires`.
 - **Do not paste the game's prose into the repository**, into a pull request or into an
   issue. Short names are fine. For long text use `op = "replace"` with the few words that
   change.
 - **A rename or label goes in `opt_in`** in `patch-repo.toml`. A fix does not, and needs a
-  `reference` link that you have opened and that says what the patch says.
+  `reference` link that you have opened and that says what the patch says. An `add` whose
+  text follows the game's own sibling keys needs no link: it names those keys instead.
 - **One patch per pull request**, one patch per key.
 - **Run `python3 scripts/validate.py` before you say a patch is done**, and report its
   output as it is. Run `scripts/check_with_app.sh` too when `starorg-codex` is installed.
