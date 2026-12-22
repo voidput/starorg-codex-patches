@@ -43,7 +43,14 @@ LOC_KEYS = {
     "id", "key", "op", "value", "find", "from", "from_part", "separator",
     "requires", "expect_sha256", "optional", "fill_name", "option",
 }
-OPS = {"set", "append", "prepend", "replace", "append_from"}
+OPS = {"set", "append", "prepend", "replace", "append_from", "add"}
+# `add` writes a key the game references but stock never wrote (app 1.11.0 and later). Its
+# guard is the key's absence in stock, so it carries no hash. Older apps refuse the op, so a
+# file that uses it is a .patch2.toml with min_app 1.11.0 or later.
+MIN_APP_FOR_ADD = (1, 11, 0)
+ADD_REFUSED = ("expect_sha256", "find", "from", "optional")
+ADDABLE_KEY_RE = re.compile(r"^@?[A-Za-z0-9_.-]+$")
+MAX_LEN = 64 * 1024  # bytes per value, as in the app
 FROM_PARTS = {"generated", "stock", "final"}
 REPO_KEYS = {"schema", "name", "description", "homepage", "opt_in"}
 
@@ -55,6 +62,101 @@ def bad_text(s: str) -> str | None:
             return "holds a real line break; write the two characters \\n instead"
         if ord(ch) < 0x20 or ord(ch) == 0x7F:
             return f"holds the control character U+{ord(ch):04X}"
+    return None
+
+
+def _format_spec(s: str, i: int) -> int | None:
+    """End of a printf format specifier starting at s[i] == '%', or None (as in the app)."""
+    j = i + 1
+    while j < len(s) and s[j] in "-+ 0#":
+        j += 1
+    while j < len(s) and "0" <= s[j] <= "9":
+        j += 1
+    if j < len(s) and s[j] == ".":
+        k = j + 1
+        m = k
+        while m < len(s) and "0" <= s[m] <= "9":
+            m += 1
+        if m == k:
+            return None
+        j = m
+    if s.startswith("ll", j):
+        j += 2
+    elif j < len(s) and s[j] in "lh":
+        j += 1
+    if j < len(s) and s[j] in "sSdiufFgGxXc":
+        return j + 1
+    return None
+
+
+def _em_tag(s: str, i: int) -> tuple[bool, int, int] | None:
+    """(close, number, length) of an <EMn> or </EMn> tag at s[i], or None."""
+    if s.startswith("</EM", i):
+        close, start = True, i + 4
+    elif s.startswith("<EM", i):
+        close, start = False, i + 3
+    else:
+        return None
+    j = start
+    while j < len(s) and "0" <= s[j] <= "9":
+        j += 1
+    if j == start or j >= len(s) or s[j] != ">":
+        return None
+    return close, int(s[start:j]), j + 1 - i
+
+
+def bad_added_text(v: str) -> str | None:
+    """Why the app would drop `v` as the value of an added key, or None.
+
+    The same rules as the app's `check_added`: the length limit, no variables
+    (`~mission(...)`), no format specifiers (`%s`), EM tags balanced and not nested in their
+    own number, a literal `%` only at the end or before `\\n` or two spaces, no raw `@key`
+    and no "placeholder"."""
+    if len(v.encode("utf-8")) > MAX_LEN:
+        return f"is longer than {MAX_LEN} bytes"
+    em: dict[int, list[int]] = {}  # number -> [depth, unmatched closes, nested opens]
+    i = 0
+    while i < len(v):
+        c = v[i]
+        if c == "~":
+            j = i + 1
+            while j < len(v) and v[j].isascii() and v[j].isalpha():
+                j += 1
+            if j > i + 1 and j < len(v) and v[j] == "(" and ")" in v[j + 1 :]:
+                return "holds a game variable (~name(...)); an added key cannot fill one in"
+            i += 1
+        elif c == "%":
+            if v.startswith("%%", i):
+                i += 2
+            elif _format_spec(v, i) is not None:
+                return "holds a format specifier such as %s; an added key has none to fill"
+            else:
+                rest = v[i + 1 :]
+                if not (rest == "" or rest.startswith("\\n") or rest.startswith("  ")):
+                    return "holds a % sign the game may read as a format; write it at the end, or before \\n or two spaces"
+                i += 1
+        elif c == "<" and (t := _em_tag(v, i)):
+            close, n, length = t
+            st = em.setdefault(n, [0, 0, 0])
+            if close:
+                if st[0] > 0:
+                    st[0] -= 1
+                else:
+                    st[1] += 1
+            else:
+                if st[0] > 0:
+                    st[2] += 1
+                st[0] += 1
+            i += length
+        else:
+            i += 1
+    if any(x != [0, 0, 0] for x in em.values()):
+        return "holds <EMn> tags that are not balanced (or nested in their own number)"
+    # As the app's raw_loc_refs: `@` and an identifier holding a `_` (`@item_NameFoo`).
+    if any("_" in m and re.search(r"[A-Za-z0-9]", m) for m in re.findall(r"@([A-Za-z0-9_]*)", v)):
+        return "holds a raw @key; the game would show it as it is"
+    if "placeholder" in v.lower():
+        return "says placeholder"
     return None
 
 
@@ -77,14 +179,24 @@ def check_patch(name: str, text: str) -> tuple[list[str], dict | None]:
     uses_v2 = "options" in p or "min_app" in p or any(
         isinstance(l, dict) and "option" in l for l in p.get("loc", []) if isinstance(p.get("loc"), list)
     )
+    uses_add = isinstance(p.get("loc"), list) and any(
+        isinstance(l, dict) and l.get("op") == "add" for l in p["loc"]
+    )
     if uses_v2 and not v2:
         errs.append(f"options, option and min_app need a {SUFFIX2} file with schema = 2 (older apps cannot read them)")
+    if uses_add and not v2:
+        errs.append(
+            f"op \"add\" needs a {SUFFIX2} file with schema = 2 and min_app = "
+            f"\"{'.'.join(map(str, MIN_APP_FOR_ADD))}\" (older apps refuse the op)"
+        )
     if v2:
         m = p.get("min_app")
         if not isinstance(m, str) or not APP_VERSION_RE.match(m):
             errs.append("min_app is required in a .patch2.toml file: the oldest app version that reads it, such as 1.9.0")
         elif tuple(int(x) for x in m.split(".")) < MIN_APP_FOR_OPTIONS:
             errs.append(f"min_app must be {'.'.join(map(str, MIN_APP_FOR_OPTIONS))} or later: older apps cannot read options")
+        elif uses_add and tuple(int(x) for x in m.split(".")) < MIN_APP_FOR_ADD:
+            errs.append(f"min_app must be {'.'.join(map(str, MIN_APP_FOR_ADD))} or later: older apps refuse op \"add\"")
     options = p.get("options", [])
     option_ids: set[str] = set()
     if not isinstance(options, list):
@@ -160,10 +272,10 @@ def check_patch(name: str, text: str) -> tuple[list[str], dict | None]:
         key = l.get("key")
         if not isinstance(key, str) or not key or re.search(r"[\s=]", key):
             errs.append(f"{who}: key is required and holds no spaces or '='")
-        elif key.lower() in seen_keys:
+        elif key.lstrip("@").lower() in seen_keys:
             errs.append(f"{who}: key {key} is changed twice in this file")
         else:
-            seen_keys.add(key.lower())
+            seen_keys.add(key.lstrip("@").lower())
 
         op = l.get("op")
         if op not in OPS:
@@ -183,6 +295,22 @@ def check_patch(name: str, text: str) -> tuple[list[str], dict | None]:
                 errs.append(f"{who}: find must not be empty")
         elif op == "append_from":
             need("from")
+        elif op == "add":
+            need("value")
+            if l.get("value") == "":
+                errs.append(f"{who}: add needs a value that is not empty")
+            if isinstance(key, str) and key and not ADDABLE_KEY_RE.match(key):
+                errs.append(
+                    f"{who}: add needs a plain key (letters, digits, _, - and ., no flag suffix)"
+                )
+            refused = [f for f in ADD_REFUSED if f in l]
+            if refused:
+                errs.append(
+                    f"{who}: add takes no {', '.join(refused)} (its guard is that stock lacks the key)"
+                )
+            v = l.get("value")
+            if isinstance(v, str) and v and not bad_text(v) and (why := bad_added_text(v)):
+                errs.append(f"{who}: value {why}")
 
         if op == "set" and l.get("value") == "":
             errs.append(f"{who}: value must not be empty")
@@ -195,7 +323,9 @@ def check_patch(name: str, text: str) -> tuple[list[str], dict | None]:
             errs.append(f"{who}: requires names a [[data]] entry, which a repository patch cannot have")
 
         sha = l.get("expect_sha256")
-        if sha is None:
+        if op == "add":
+            pass  # no stock text to hash; refused above when present
+        elif sha is None:
             errs.append(
                 f"{who}: expect_sha256 is required (the SHA-256 of the game's current text, "
                 "so the patch retires when CIG changes the line)"
@@ -264,10 +394,11 @@ def check_repo(root: Path) -> dict[str, list[str]]:
             k = l.get("key")
             if not isinstance(k, str):
                 continue
-            other = keys.get(k.lower())
+            folded = k.lstrip("@").lower()
+            other = keys.get(folded)
             if other and other != name:
                 add(f"patches/{name}", f"key {k} is also changed by {other}; one patch per key")
-            keys.setdefault(k.lower(), name)
+            keys.setdefault(folded, name)
 
     if count > REPO_FILES_LIMIT:
         add("patches/", f"more than {REPO_FILES_LIMIT} patch files")
