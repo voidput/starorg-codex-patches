@@ -2,7 +2,8 @@
 """Turn a "Propose a patch" issue into a patch file.
 
 Used by `.github/workflows/patch-from-issue.yml`. Reads the issue from the environment
-(`ISSUE_BODY`, `ISSUE_NUMBER`), writes `patches/<id>.patch.toml`, adds the id to `opt_in`
+(`ISSUE_BODY`, `ISSUE_NUMBER`), writes `patches/<id>.patch.toml` (`<id>.patch2.toml` for
+an `add`), adds the id to `opt_in`
 when the issue says it is a rename or label, and prints the id.
 
 The issue body is untrusted text. It is only ever parsed as form fields and written as
@@ -17,7 +18,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from new_patch import OPS, ROOT, add_opt_in, render, sha256_of, slug  # noqa: E402
+from new_patch import OPS, ROOT, add_opt_in, file_name, render, sha256_of, slug  # noqa: E402
 
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,60}$")
 SHA_RE = re.compile(r"^[0-9a-fA-F]{64}$")
@@ -65,20 +66,33 @@ def build(body: str, number: str) -> tuple[str, str, bool]:
     if not key or re.search(r"[\s=]", key):
         raise Refused("Text key is empty or holds spaces or '='.")
 
-    current = get("current text, or its sha-256")
-    if not current:
-        raise Refused("Current text is empty.")
-    sha = current.strip().lower() if SHA_RE.match(current.strip()) else sha256_of(current)
-
     op = (get("change").split() or ["set"])[0].lower()
     if op not in OPS:
         raise Refused(f"Change must be one of {', '.join(OPS)}.")
+
+    current = get("current text, or its sha-256")
+    if op == "add":
+        if current.strip():
+            raise Refused(
+                "Change is add, but Current text is filled. add is for a key the game never "
+                "wrote, so there is no current text: leave it empty."
+            )
+        sha = ""
+    elif not current:
+        raise Refused("Current text is empty.")
+    else:
+        sha = current.strip().lower() if SHA_RE.match(current.strip()) else sha256_of(current)
+
     value = get("new text")
     find = get("words to replace")
     if op == "replace" and not find:
         raise Refused("Change is replace, but Words to replace is empty.")
-    if op == "set" and not value:
+    if op in ("set", "add") and not value:
         raise Refused("New text is empty.")
+    if op == "add" and find:
+        raise Refused("Change is add, but Words to replace is filled: add writes the whole text.")
+    if op == "add" and not re.match(r"^[A-Za-z0-9_.-]+$", key.removeprefix("@")):
+        raise Refused("For add, Text key must be a plain key: letters, digits, _, - and . only.")
     for name, v in (("New text", value), ("Words to replace", find)):
         if "\n" in v:
             raise Refused(f"{name} holds a line break. Write \\n where the game text has one.")
@@ -120,7 +134,8 @@ def main() -> int:
     except Refused as e:
         print(str(e), file=sys.stderr)
         return 1
-    (ROOT / "patches" / f"{pid}.patch.toml").write_text(text, encoding="utf-8")
+    op = (fields(body).get("change", "").split() or ["set"])[0].lower()
+    (ROOT / "patches" / file_name(pid, op)).write_text(text, encoding="utf-8")
     if opt_in:
         add_opt_in(ROOT, pid)
     print(pid)

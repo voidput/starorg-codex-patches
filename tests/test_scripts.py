@@ -260,3 +260,157 @@ def test_one_id_in_both_files_is_refused(tmp_path):
     root = repo(tmp_path, {"cave.patch.toml": plain, "cave.patch2.toml": OPTS})
     problems = validate.check_repo(root)
     assert any("also the id of" in e for e in sum(problems.values(), [])), problems
+
+
+ADD = """
+schema = 2
+id = "prompt"
+title = "Prompt"
+description = "The game shows a raw key here: the string was never written."
+min_app = "1.11.0"
+
+[[loc]]
+id = "seat"
+key = "ui_interactor_use_sample_seat"
+op = "add"
+value = "Enter Sample Seat"
+"""
+
+
+def test_an_add_entry_passes_without_a_hash():
+    assert errs(ADD, "prompt.patch2.toml") == []
+
+
+def test_an_add_key_may_carry_a_leading_at_and_dots():
+    text = ADD.replace('key = "ui_interactor_use_sample_seat"', 'key = "@ui.sample-seat_PU"')
+    assert errs(text, "prompt.patch2.toml") == []
+
+
+@pytest.mark.parametrize(
+    ("name", "change", "expected"),
+    [
+        ("prompt.patch.toml", None, 'op "add" needs a .patch2.toml file'),
+        ("prompt.patch2.toml", ('min_app = "1.11.0"', 'min_app = "1.9.0"'), "1.11.0 or later"),
+        ("prompt.patch2.toml", ('op = "add"', f'op = "add"\nexpect_sha256 = "{SHA}"'), "add takes no expect_sha256"),
+        ("prompt.patch2.toml", ('op = "add"', 'op = "add"\nfind = "x"'), "add takes no find"),
+        ("prompt.patch2.toml", ('op = "add"', 'op = "add"\nfrom = "other_key"'), "add takes no from"),
+        ("prompt.patch2.toml", ('op = "add"', 'op = "add"\noptional = true'), "add takes no optional"),
+        ("prompt.patch2.toml", ('op = "add"', 'op = "add"\nfill_name = true'), "fill_name is not allowed"),
+        ("prompt.patch2.toml", ('op = "add"', 'op = "add"\nrequires = "x"'), "requires names a [[data]] entry"),
+        ("prompt.patch2.toml", ('value = "Enter Sample Seat"\n', ""), "op 'add' needs value"),
+        ("prompt.patch2.toml", ('value = "Enter Sample Seat"', 'value = ""'), "value that is not empty"),
+        ("prompt.patch2.toml", ('key = "ui_interactor_use_sample_seat"', 'key = "ui_seat,P"'), "plain key"),
+        ("prompt.patch2.toml", ('key = "ui_interactor_use_sample_seat"', 'key = "ui/seat"'), "plain key"),
+        ("prompt.patch2.toml", ('value = "Enter Sample Seat"', 'value = "a\\nb"'), "real line break"),
+        ("prompt.patch2.toml", ('value = "Enter Sample Seat"', 'value = "@item_Name_x"'), "raw @key"),
+        ("prompt.patch2.toml", ('value = "Enter Sample Seat"', 'value = "Go ~mission(Location)"'), "game variable"),
+        ("prompt.patch2.toml", ('value = "Enter Sample Seat"', 'value = "%s seat"'), "format specifier"),
+        ("prompt.patch2.toml", ('value = "Enter Sample Seat"', 'value = "50% off"'), "% sign"),
+        ("prompt.patch2.toml", ('value = "Enter Sample Seat"', 'value = "<EM4>Seat"'), "not balanced"),
+        ("prompt.patch2.toml", ('value = "Enter Sample Seat"', 'value = "Placeholder"'), "placeholder"),
+        ("prompt.patch2.toml", ('value = "Enter Sample Seat"', f'value = "{"x" * 65537}"'), "longer than"),
+    ],
+)
+def test_add_rules(name, change, expected):
+    text = ADD if change is None else ADD.replace(*change)
+    assert change is None or change[0] in ADD
+    found = errs(text, name)
+    assert any(expected in e for e in found), found
+
+
+@pytest.mark.parametrize("value", ["50%", "50%  off", "100%% sure", "<EM4>Seat</EM4>", "a@b"])
+def test_add_values_the_app_takes_pass(value):
+    assert errs(ADD.replace('"Enter Sample Seat"', f'"{value}"'), "prompt.patch2.toml") == []
+
+
+def test_other_ops_still_need_a_hash_beside_an_add():
+    text = ADD + '\n[[loc]]\nid = "two"\nkey = "k2"\nop = "set"\nvalue = "V"\n'
+    assert any("expect_sha256 is required" in e for e in errs(text, "prompt.patch2.toml"))
+
+
+def test_an_add_and_another_patch_may_not_share_a_key(tmp_path):
+    other = GOOD.replace('key = "some_key"', 'key = "UI_interactor_use_sample_seat"')
+    root = repo(tmp_path, {"prompt.patch2.toml": ADD.replace("ui_", "@ui_"), "sample.patch.toml": other})
+    problems = validate.check_repo(root)
+    assert any("also changed by" in e for e in sum(problems.values(), [])), problems
+
+
+def test_render_writes_an_add_as_schema_2_without_a_hash():
+    text = new_patch.render(
+        pid="prompt", title="Prompt", description="D", key="ui_interactor_use_sample_seat",
+        op="add", value="Enter Sample Seat",
+    )
+    p = tomllib.loads(text)
+    assert p["schema"] == 2 and p["min_app"] == "1.11.0"
+    assert "expect_sha256" not in p["loc"][0]
+    assert new_patch.file_name("prompt", "add") == "prompt.patch2.toml"
+    assert validate.check_patch("prompt.patch2.toml", text)[0] == []
+
+
+ADD_ISSUE = {
+    "Kind": "Fix (a mistake in the game's text)",
+    "Text key": "ui_interactor_use_sample_seat",
+    "Current text, or its SHA-256": "_No response_",
+    "Change": "add (a key the game never wrote; it shows @key on screen)",
+    "New text": "Enter Sample Seat",
+    "Short title": "Sample seat prompt",
+}
+
+
+def test_issue_with_add_becomes_a_valid_patch2():
+    pid, text, opt_in = issue_to_patch.build(issue(**ADD_ISSUE), "7")
+    assert opt_in is False
+    p = tomllib.loads(text)
+    assert p["loc"][0]["op"] == "add" and "expect_sha256" not in p["loc"][0]
+    assert validate.check_patch(f"{pid}.patch2.toml", text)[0] == []
+
+
+@pytest.mark.parametrize(
+    ("over", "expected"),
+    [
+        ({"Current text, or its SHA-256": "Something"}, "Current text is filled"),
+        ({"Words to replace": "x"}, "Words to replace is filled"),
+        ({"New text": "_No response_"}, "New text is empty"),
+        ({"Text key": "ui_seat,P"}, "plain key"),
+    ],
+)
+def test_issue_with_add_is_refused_with_a_reason(over, expected):
+    with pytest.raises(issue_to_patch.Refused, match=expected):
+        issue_to_patch.build(issue(**{**ADD_ISSUE, **over}), "7")
+
+
+def test_issue_without_add_still_needs_the_current_text():
+    with pytest.raises(issue_to_patch.Refused, match="Current text is empty"):
+        issue_to_patch.build(issue(**{"Current text, or its SHA-256": "_No response_"}), "7")
+
+
+@pytest.mark.parametrize(
+    ("extra", "expected"),
+    [
+        (["--current", "x"], "takes no --current"),
+        (["--current-sha256", SHA], "takes no --current"),
+        (["--find", "x"], "takes no --find"),
+        (["--optional"], "takes no --find or --optional"),
+    ],
+)
+def test_new_patch_refuses_hash_options_with_add(extra, expected):
+    import subprocess
+
+    r = subprocess.run(
+        [sys.executable, str(Path(new_patch.__file__)), "--id", "never-written", "--title", "T",
+         "--description", "D", "--key", "k", "--op", "add", "--value", "V", *extra],
+        capture_output=True, text=True,
+    )
+    assert r.returncode == 2 and expected in r.stderr, r.stderr
+    assert not (new_patch.ROOT / "patches" / "never-written.patch2.toml").exists()
+
+
+def test_new_patch_still_needs_the_current_text_for_set():
+    import subprocess
+
+    r = subprocess.run(
+        [sys.executable, str(Path(new_patch.__file__)), "--id", "never-written", "--title", "T",
+         "--description", "D", "--key", "k", "--value", "V"],
+        capture_output=True, text=True,
+    )
+    assert r.returncode == 2 and "--current" in r.stderr, r.stderr

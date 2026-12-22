@@ -30,10 +30,8 @@ body:
     id: current
     attributes:
       label: Current text, or its SHA-256
-      description: The text the game has today, exactly (keep \n as the two characters), or the 64-digit SHA-256 of it. It guards the patch, so it stops applying when CIG changes the line.
+      description: The text the game has today, exactly (keep \n as the two characters), or the 64-digit SHA-256 of it. It guards the patch, so it stops applying when CIG changes the line. Leave it empty for "add" (the game has no text for that key).
       render: text
-    validations:
-      required: true
   - type: dropdown
     id: change
     attributes:
@@ -43,6 +41,7 @@ body:
         - replace (some words inside the text)
         - append (add to the end)
         - prepend (add to the start)
+        - add (a key the game never wrote; it shows @key on screen)
     validations:
       required: true
   - type: input
@@ -82,7 +81,7 @@ body:
     id: source
     attributes:
       label: Source
-      description: For a fix, a link that confirms the right text (a wiki page, an Issue Council report).
+      description: For a fix, a link that confirms the right text (a wiki page, an Issue Council report). For "add", the evidence can be the game's own sibling keys instead (say which in Why).
   - type: input
     id: game_min
     attributes:

@@ -11,7 +11,10 @@ Text fixes and optional renames for Star Citizen, read by
 
 A patch changes one or more lines of the game's text file (`global.ini`) on your own
 computer. It cannot run code or change game data. Each patch is guarded by the SHA-256 of the
-text it expects, so it stops applying by itself when CIG changes that line.
+text it expects, so it stops applying by itself when CIG changes that line. A patch can also
+write a line the game refers to but never wrote (it shows a raw `@key` on screen); that one
+stops by itself once CIG adds the line
+([how](CONTRIBUTING.md#adding-a-string-the-game-never-wrote)).
 
 ## What is here
 
@@ -26,7 +29,7 @@ text it expects, so it stops applying by itself when CIG changes that line.
 Two kinds of patch:
 
 - **Fix**: a mistake in the game's text (a wrong name, a typo, a description on the wrong
-  mission). On by default.
+  mission, a raw `@key` where a string is missing). On by default.
 - **Rename or label**: a matter of taste that makes something easier to spot. Listed in
   `opt_in`, so it is off until a person switches it on.
 

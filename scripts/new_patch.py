@@ -15,9 +15,15 @@ Standard library only (Python 3.11+). Examples, from the repository root:
         --key some_mission_desc --current-sha256 <64 hex> \
         --op replace --find "recieve" --value "receive"
 
+    # Write a key the game references but never wrote (it shows the raw @key): no current
+    # text, so no hash; the guard is that stock lacks the key
+    python3 scripts/new_patch.py --id some-prompt --title "..." --description "..." \
+        --key some_key_the_game_lacks --op add --value "The text"
+
 `--current` is the line exactly as the game has it today (the part after `=` in
 `global.ini`, with `\\n` kept as the two characters backslash and n). Only its SHA-256 is
-written to the file. The same module turns an accepted issue into a patch
+written to the file. With `--op add` there is no current text: leave out `--current`, and
+the file is a `.patch2.toml` with `min_app = "1.11.0"` (older apps refuse the op). The same module turns an accepted issue into a patch
 (`scripts/issue_to_patch.py`).
 """
 
@@ -31,7 +37,14 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-OPS = ("set", "append", "prepend", "replace")
+OPS = ("set", "append", "prepend", "replace", "add")
+# The first app release that reads op "add"; older ones refuse it as an unknown op.
+MIN_APP_FOR_ADD = "1.11.0"
+
+
+def file_name(pid: str, op: str) -> str:
+    """The patch file name: `add` needs the schema 2 form, which older apps never read."""
+    return f"{pid}.patch2.toml" if op == "add" else f"{pid}.patch.toml"
 
 
 def toml_str(s: str) -> str:
@@ -56,23 +69,25 @@ def render(
     key: str,
     op: str,
     value: str,
-    sha: str,
+    sha: str = "",
     find: str | None = None,
     reference: str = "",
     game_min: str = "",
     optional: bool = False,
     comment: str = "",
 ) -> str:
-    """The text of a one-entry patch file."""
+    """The text of a one-entry patch file. An `add` entry has no hash and needs schema 2."""
     out: list[str] = []
     for line in comment.splitlines():
         out.append(f"# {line}".rstrip())
     out += [
-        "schema = 1",
+        "schema = 2" if op == "add" else "schema = 1",
         f"id = {toml_str(pid)}",
         f"title = {toml_str(title)}",
         f"description = {toml_str(description)}",
     ]
+    if op == "add":
+        out.append(f"min_app = {toml_str(MIN_APP_FOR_ADD)}")
     if reference:
         out.append(f"reference = {toml_str(reference)}")
     if game_min:
@@ -87,8 +102,9 @@ def render(
     if op == "replace":
         out.append(f"find = {toml_str(find or '')}")
     out.append(f"value = {toml_str(value)}")
-    out.append(f"expect_sha256 = {toml_str(sha)}")
-    if optional:
+    if op != "add":
+        out.append(f"expect_sha256 = {toml_str(sha)}")
+    if optional and op != "add":
         out.append("optional = true")
     return "\n".join(out) + "\n"
 
@@ -116,8 +132,8 @@ def main() -> int:
     ap.add_argument("--title", required=True)
     ap.add_argument("--description", required=True)
     ap.add_argument("--key", required=True, help="the global.ini key")
-    cur = ap.add_mutually_exclusive_group(required=True)
-    cur.add_argument("--current", help="the game's current text for the key")
+    cur = ap.add_mutually_exclusive_group()
+    cur.add_argument("--current", help="the game's current text for the key (not with --op add)")
     cur.add_argument("--current-sha256", help="its SHA-256, when the text should not be typed here")
     ap.add_argument("--op", choices=OPS, default="set")
     ap.add_argument("--find", help="for --op replace: the words to replace")
@@ -130,9 +146,20 @@ def main() -> int:
 
     if a.op == "replace" and not a.find:
         ap.error("--op replace needs --find")
-    sha = a.current_sha256 or sha256_of(a.current)
-    path = ROOT / "patches" / f"{a.id}.patch.toml"
-    for p in (path, path.with_name(f"{a.id}.patch2.toml")):
+    if a.op == "add":
+        if a.current is not None or a.current_sha256:
+            ap.error("--op add takes no --current: stock has no text for the key")
+        if a.find or a.optional:
+            ap.error("--op add takes no --find or --optional")
+        if not a.value:
+            ap.error("--op add needs a --value that is not empty")
+        sha = ""
+    elif a.current is None and not a.current_sha256:
+        ap.error("one of --current or --current-sha256 is required")
+    else:
+        sha = a.current_sha256 or sha256_of(a.current)
+    path = ROOT / "patches" / file_name(a.id, a.op)
+    for p in (path.with_name(f"{a.id}.patch.toml"), path.with_name(f"{a.id}.patch2.toml")):
         if p.exists():
             print(f"{p.relative_to(ROOT)} exists already", file=sys.stderr)
             return 1

@@ -18,11 +18,16 @@ yourself: that is the maintainer's call.
    - **Key exists** in the current LIVE text and is the thing the title says it is.
    - **Guard matches**: `printf '%s' "<original text>" | sha256sum` equals `expect_sha256`.
      Without the original text you cannot verify this: say so.
+   - **For `op = "add"`** (no hash): the key is **absent** from stock LIVE
+     (`starorg-codex dev extract ... Data/Localization/english/global.ini`, then
+     `grep -a -i -c -E '^@?<key>[=,]'` prints 0; an installed, enhanced file proves nothing),
+     and the value matches the sibling keys the description names.
    - **New text**: true, one line, no adverts or links, original name still in it for a
      rename, short enough for a list row, no markup tags in names unless shown to work.
    - **No game prose** in the file, the description or the pull request text.
 4. **Kind**: a rename or label is in `opt_in`; a fix has a `reference` you opened, and the
-   page says what the patch says.
+   page says what the patch says. An `add` that follows sibling keys is a fix without a link:
+   check the keys it names instead.
 5. **Clash**: no other patch changes the same key (`grep -rn "<key>" patches/`).
 6. A pull request from the *Patch from issue* workflow has not run **Validate**: say that it
    must be closed and reopened before merge.
