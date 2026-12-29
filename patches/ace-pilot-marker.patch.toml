@@ -1,0 +1,11 @@
+schema = 1
+id = "ace-pilot-marker"
+title = "Ace pilot marker stands out"
+description = "Renames the 'Ace Pilot' marker to '!! Ace Pilot !!' so the ace is easy to spot in a fight."
+
+[[loc]]
+id = "acepilot-marker"
+key = "AcePilot_Marker"
+op = "set"
+value = "!! Ace Pilot !!"
+expect_sha256 = "3c2fd5c8fcea1d9dff6545262f0334408a89ebdae8346766845be242ffcad6ff"
